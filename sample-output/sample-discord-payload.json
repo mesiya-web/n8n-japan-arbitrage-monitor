@@ -1,0 +1,138 @@
+{
+  "username": "Japan Arbitrage Monitor",
+  "content": "Found **3** deal(s) for **Newニンテンドー3DS LL** (Yahoo! sold median: ¥26,000 (~$161) across n=36 comps | ECB FX: 2026-12-18).",
+  "embeds": [
+    {
+      "title": "Newニンテンドー3DS LL メタリックブルー 本体 動作確認済み",
+      "url": "https://jp.mercari.com/item/m84440160266",
+      "color": 3066993,
+      "fields": [
+        {
+          "name": "Mercari Price",
+          "value": "¥17,800 (~$110) (was ¥19,800 (~$123))",
+          "inline": true
+        },
+        {
+          "name": "Yahoo! Sold Median",
+          "value": "¥26,000 (~$161) (n=36)",
+          "inline": true
+        },
+        {
+          "name": "Est. Spread vs. Median",
+          "value": "+¥8,200 (~$51) (31.5% below median)",
+          "inline": false
+        },
+        {
+          "name": "Condition",
+          "value": "No noticeable scratches or stains",
+          "inline": true
+        },
+        {
+          "name": "Shipping",
+          "value": "Included (Seller pays)",
+          "inline": true
+        },
+        {
+          "name": "Signal",
+          "value": "price_drop",
+          "inline": true
+        }
+      ],
+      "footer": {
+        "text": "Japan Arbitrage Monitor • Newニンテンドー3DS LL • ID: m84440160266"
+      },
+      "timestamp": "2026-12-21T13:15:00.000Z",
+      "thumbnail": {
+        "url": "https://static.mercdn.net/thumb/item/webp/m84440160266_1.jpg"
+      }
+    },
+    {
+      "title": "Newニンテンドー3DS LL パールホワイト タッチペン付き",
+      "url": "https://jp.mercari.com/item/m71234567890",
+      "color": 3066993,
+      "fields": [
+        {
+          "name": "Mercari Price",
+          "value": "¥19,800 (~$123)",
+          "inline": true
+        },
+        {
+          "name": "Yahoo! Sold Median",
+          "value": "¥26,000 (~$161) (n=36)",
+          "inline": true
+        },
+        {
+          "name": "Est. Spread vs. Median",
+          "value": "+¥6,200 (~$38) (23.8% below median)",
+          "inline": false
+        },
+        {
+          "name": "Condition",
+          "value": "Some scratches or stains",
+          "inline": true
+        },
+        {
+          "name": "Shipping",
+          "value": "Included (Seller pays)",
+          "inline": true
+        },
+        {
+          "name": "Signal",
+          "value": "new",
+          "inline": true
+        }
+      ],
+      "footer": {
+        "text": "Japan Arbitrage Monitor • Newニンテンドー3DS LL • ID: m71234567890"
+      },
+      "timestamp": "2026-12-21T13:15:02.000Z",
+      "thumbnail": {
+        "url": "https://static.mercdn.net/thumb/item/webp/m71234567890_1.jpg"
+      }
+    },
+    {
+      "title": "Newニンテンドー3DS LL メタリックブラック 箱付き",
+      "url": "https://jp.mercari.com/item/m69876543210",
+      "color": 3066993,
+      "fields": [
+        {
+          "name": "Mercari Price",
+          "value": "¥21,500 (~$133)",
+          "inline": true
+        },
+        {
+          "name": "Yahoo! Sold Median",
+          "value": "¥26,000 (~$161) (n=36)",
+          "inline": true
+        },
+        {
+          "name": "Est. Spread vs. Median",
+          "value": "+¥4,500 (~$28) (17.3% below median)",
+          "inline": false
+        },
+        {
+          "name": "Condition",
+          "value": "No noticeable scratches or stains",
+          "inline": true
+        },
+        {
+          "name": "Shipping",
+          "value": "Buyer pays (COD)",
+          "inline": true
+        },
+        {
+          "name": "Signal",
+          "value": "new",
+          "inline": true
+        }
+      ],
+      "footer": {
+        "text": "Japan Arbitrage Monitor • Newニンテンドー3DS LL • ID: m69876543210"
+      },
+      "timestamp": "2026-12-21T13:15:03.000Z",
+      "thumbnail": {
+        "url": "https://static.mercdn.net/thumb/item/webp/m69876543210_1.jpg"
+      }
+    }
+  ]
+}

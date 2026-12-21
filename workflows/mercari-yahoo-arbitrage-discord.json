@@ -1,0 +1,393 @@
+{
+  "name": "Japan Resale Arbitrage Monitor (Mercari vs. Yahoo! Auctions Sold Comps) → Discord",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 140],
+      "id": "b1a1c1d1-1001-4000-8000-000000000001",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 340],
+      "id": "b1a1c1d1-1002-4000-8000-000000000002",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-keyword",
+              "name": "keyword",
+              "value": "Newニンテンドー3DS LL",
+              "type": "string"
+            },
+            {
+              "id": "cfg-exclude",
+              "name": "excludeKeyword",
+              "value": "ジャンク 画面割れ ソフトのみ 箱のみ 充電器",
+              "type": "string"
+            },
+            {
+              "id": "cfg-min-price",
+              "name": "minPriceJpy",
+              "value": 12000,
+              "type": "number"
+            },
+            {
+              "id": "cfg-max-price",
+              "name": "maxPriceJpy",
+              "value": 38000,
+              "type": "number"
+            },
+            {
+              "id": "cfg-min-discount",
+              "name": "minDiscountPctVsSoldMedian",
+              "value": 15,
+              "type": "number"
+            },
+            {
+              "id": "cfg-changes-only",
+              "name": "changesOnly",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "cfg-discord-url",
+              "name": "discordWebhookUrl",
+              "value": "https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [280, 240],
+      "id": "b1a1c1d1-1003-4000-8000-000000000003",
+      "name": "Config"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/mesia~mercari-japan-price-monitor/run-sync-get-dataset-items?timeout=90&memory=256",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ keywords: [$json.keyword], excludeKeyword: $json.excludeKeyword, titleMustContainKeyword: true, status: \"on_sale\", sortBy: \"newest\", minPrice: Number($json.minPriceJpy), maxPrice: Number($json.maxPriceJpy), maxItems: 40, maxPagesPerQuery: 1, changesOnly: Boolean($json.changesOnly), includePriceIncreases: false, stateStoreName: \"n8n-japan-arbitrage-mercari\", autoProxyFallback: true }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [580, 80],
+      "id": "b1a1c1d1-1004-4000-8000-000000000004",
+      "name": "Fetch Mercari Listings",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIFY_CREDENTIAL_ID",
+          "name": "Apify API Token (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/mesia~yahoo-auctions-japan-monitor/run-sync-get-dataset-items?timeout=90&memory=256",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ keywords: [$json.keyword], searchMode: \"sold\", sortBy: \"newest\", minPrice: Number($json.minPriceJpy), maxItems: 40, maxPagesPerQuery: 1, changesOnly: false }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [580, 240],
+      "id": "b1a1c1d1-1005-4000-8000-000000000005",
+      "name": "Fetch Yahoo Sold Comps",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIFY_CREDENTIAL_ID",
+          "name": "Apify API Token (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.frankfurter.dev/v1/latest?base=JPY&symbols=USD",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [580, 400],
+      "id": "b1a1c1d1-1010-4000-8000-000000000014",
+      "name": "Fetch JPY/USD Rate",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [880, 240],
+      "id": "b1a1c1d1-1006-4000-8000-000000000006",
+      "name": "Wait for All Sources"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const MAX_EMBEDS = 5;\nconst config = $('Config').first().json;\nconst keyword = String(config.keyword || '');\nconst maxPriceJpy = Number(config.maxPriceJpy) || Infinity;\nconst minDiscountPct = Number(config.minDiscountPctVsSoldMedian ?? 15);\nconst changesOnly = Boolean(config.changesOnly);\n\n// Parse excludeKeyword symmetrically for both Mercari and Yahoo! Auctions filtering\nconst excludeTerms = String(config.excludeKeyword || '')\n  .trim()\n  .split(/[\\s\\u3000,、]+/)\n  .map((term) => term.toLowerCase())\n  .filter(Boolean);\n\nconst hasExcludedTerm = (title) => {\n  if (excludeTerms.length === 0) return false;\n  const lowerTitle = String(title || '').toLowerCase();\n  return excludeTerms.some((term) => lowerTitle.includes(term));\n};\n\n// Split merged items into Mercari listings, Yahoo! Auctions sold comps, and live FX rate\nconst allItems = $input.all().map((entry) => entry.json || {});\nconst mercariItems = allItems.filter((item) => item.itemId && item.itemUrl);\nconst yahooSoldItems = allItems.filter((item) => item.auctionId && item.auctionUrl);\n\n// Extract optional live JPY -> USD rate from free ECB Frankfurter API (graceful JPY-only fallback)\nconst fxItem = allItems.find(\n  (item) => item.base === 'JPY' && item.rates && Number.isFinite(Number(item.rates.USD))\n);\nconst usdPerJpy = fxItem ? Number(fxItem.rates.USD) : null;\nconst fxDate = fxItem && fxItem.date ? String(fxItem.date) : null;\nconst toUsd = (jpy) => (jpy === null || jpy === undefined || usdPerJpy === null ? null : Math.round(Number(jpy) * usdPerJpy));\n\n// Filter excluded noise terms from Yahoo! Auctions sold comps before computing median\nlet yahooExcludedCount = 0;\nconst cleanYahooSoldItems = yahooSoldItems.filter((item) => {\n  if (hasExcludedTerm(item.title)) {\n    yahooExcludedCount += 1;\n    return false;\n  }\n  return true;\n});\n\nconst soldPrices = cleanYahooSoldItems\n  .map((item) => Number(item.priceJpy))\n  .filter((price) => Number.isFinite(price) && price > 0)\n  .sort((a, b) => a - b);\n\nconst soldCompsCount = soldPrices.length;\nlet medianSoldPriceJpy = null;\nif (soldCompsCount > 0) {\n  const mid = Math.floor(soldCompsCount / 2);\n  medianSoldPriceJpy = soldCompsCount % 2 === 1\n    ? soldPrices[mid]\n    : Math.round((soldPrices[mid - 1] + soldPrices[mid]) / 2);\n}\nconst medianSoldPriceUsd = toUsd(medianSoldPriceJpy);\n\n// Deduplicate Mercari items by itemId and evaluate arbitrage criteria\nconst seenIds = new Set();\nconst matchedDeals = [];\n\nfor (const item of mercariItems) {\n  if (seenIds.has(item.itemId)) continue;\n  seenIds.add(item.itemId);\n\n  if (hasExcludedTerm(item.title)) continue;\n\n  const priceJpy = Number(item.priceJpy);\n  if (!Number.isFinite(priceJpy) || priceJpy <= 0 || priceJpy > maxPriceJpy) continue;\n\n  const spreadJpy = medianSoldPriceJpy !== null ? medianSoldPriceJpy - priceJpy : null;\n  const discountPctVsMedian = medianSoldPriceJpy !== null && medianSoldPriceJpy > 0\n    ? Math.round(((medianSoldPriceJpy - priceJpy) / medianSoldPriceJpy) * 1000) / 10\n    : null;\n\n  const changeType = item.changeType || 'new';\n  const meetsDiscountThreshold = discountPctVsMedian !== null && discountPctVsMedian >= minDiscountPct;\n  const isPriceDrop = changeType === 'price_drop';\n  const isNewInDeltaMode = changesOnly && changeType === 'new';\n\n  if (meetsDiscountThreshold || isPriceDrop || isNewInDeltaMode) {\n    matchedDeals.push({\n      itemId: item.itemId,\n      title: item.title || 'Untitled Mercari Listing',\n      priceJpy,\n      priceUsd: toUsd(priceJpy),\n      previousPriceJpy: item.previousPriceJpy ?? null,\n      priceDiffJpy: item.priceDiffJpy ?? null,\n      priceDiffPct: item.priceDiffPct ?? null,\n      medianSoldPriceJpy,\n      medianSoldPriceUsd,\n      soldCompsCount,\n      spreadJpy,\n      spreadUsd: toUsd(spreadJpy),\n      discountPctVsMedian,\n      conditionLabel: item.conditionLabel || 'Unknown',\n      isFreeShipping: typeof item.isFreeShipping === 'boolean' ? item.isFreeShipping : null,\n      shippingPayer: item.shippingPayer || 'unknown',\n      changeType,\n      itemUrl: item.itemUrl,\n      imageUrl: item.imageUrl || null,\n      scrapedAt: item.scrapedAt || new Date().toISOString(),\n    });\n  }\n}\n\n// Sort by largest discount vs. Yahoo sold median first (fallback: lowest price)\nmatchedDeals.sort((a, b) => {\n  if (a.discountPctVsMedian !== null && b.discountPctVsMedian !== null) {\n    return b.discountPctVsMedian - a.discountPctVsMedian;\n  }\n  if (a.discountPctVsMedian !== null) return -1;\n  if (b.discountPctVsMedian !== null) return 1;\n  return a.priceJpy - b.priceJpy;\n});\n\nconst topDeals = matchedDeals.slice(0, MAX_EMBEDS);\nconst formatJpyUsd = (jpy) => {\n  if (jpy === null || jpy === undefined) return 'N/A';\n  const num = Number(jpy);\n  const absJpy = `¥${Math.abs(num).toLocaleString('en-US')}`;\n  const signedJpy = num < 0 ? `-${absJpy}` : absJpy;\n  const usd = toUsd(num);\n  if (usd === null) return signedJpy;\n  const absUsd = `$${Math.abs(usd).toLocaleString('en-US')}`;\n  const signedUsd = usd < 0 ? `-${absUsd}` : absUsd;\n  return `${signedJpy} (~${signedUsd})`;\n};\nconst formatShipping = (deal) => {\n  if (deal.isFreeShipping === true || deal.shippingPayer === 'seller') return 'Included (Seller pays)';\n  if (deal.isFreeShipping === false || deal.shippingPayer === 'buyer') return 'Buyer pays (COD)';\n  return 'Unknown (Mercari Shops)';\n};\n\nconst embeds = topDeals.map((deal) => {\n  const title = String(deal.title).slice(0, 240);\n  const priceLine = deal.previousPriceJpy !== null\n    ? `${formatJpyUsd(deal.priceJpy)} (was ${formatJpyUsd(deal.previousPriceJpy)})`\n    : formatJpyUsd(deal.priceJpy);\n  const spreadLine = deal.spreadJpy !== null\n    ? `${deal.spreadJpy >= 0 ? '+' : ''}${formatJpyUsd(deal.spreadJpy)} (${deal.discountPctVsMedian}% below median)`\n    : 'N/A (no Yahoo sold comps)';\n\n  const embed = {\n    title,\n    url: deal.itemUrl,\n    color: deal.discountPctVsMedian !== null && deal.discountPctVsMedian >= minDiscountPct ? 0x2ecc71 : 0x3498db,\n    fields: [\n      { name: 'Mercari Price', value: priceLine, inline: true },\n      { name: 'Yahoo! Sold Median', value: medianSoldPriceJpy !== null ? `${formatJpyUsd(medianSoldPriceJpy)} (n=${soldCompsCount})` : 'N/A', inline: true },\n      { name: 'Est. Spread vs. Median', value: spreadLine, inline: false },\n      { name: 'Condition', value: deal.conditionLabel, inline: true },\n      { name: 'Shipping', value: formatShipping(deal), inline: true },\n      { name: 'Signal', value: deal.changeType, inline: true },\n    ],\n    footer: { text: `Japan Arbitrage Monitor • ${keyword} • ID: ${deal.itemId}` },\n    timestamp: deal.scrapedAt,\n  };\n\n  if (typeof deal.imageUrl === 'string' && deal.imageUrl.startsWith('https://')) {\n    embed.thumbnail = { url: deal.imageUrl };\n  }\n  return embed;\n});\n\nconst fxNote = fxDate ? ` | ECB FX: ${fxDate}` : '';\nconst summaryHeader = matchedDeals.length > topDeals.length\n  ? `Found **${matchedDeals.length}** deals for **${keyword}** (showing top **${topDeals.length}** below | Yahoo! sold median: ${formatJpyUsd(medianSoldPriceJpy)} across n=${soldCompsCount} comps${fxNote}).`\n  : `Found **${topDeals.length}** deal(s) for **${keyword}** (Yahoo! sold median: ${formatJpyUsd(medianSoldPriceJpy)} across n=${soldCompsCount} comps${fxNote}).`;\n\nreturn [\n  {\n    json: {\n      keyword,\n      usdPerJpy,\n      fxDate,\n      yahooExcludedCount,\n      soldCompsCount,\n      medianSoldPriceJpy,\n      medianSoldPriceUsd,\n      totalMatchedDeals: matchedDeals.length,\n      dealCount: topDeals.length,\n      deals: topDeals,\n      discordPayload: {\n        username: 'Japan Arbitrage Monitor',\n        content: summaryHeader,\n        embeds,\n      },\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1160, 240],
+      "id": "b1a1c1d1-1007-4000-8000-000000000007",
+      "name": "Compute Arbitrage & Build Discord Embeds"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-has-deals",
+              "leftValue": "={{ $json.dealCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1440, 240],
+      "id": "b1a1c1d1-1008-4000-8000-000000000008",
+      "name": "Has Deals?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.discordWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.discordPayload) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1720, 240],
+      "id": "b1a1c1d1-1009-4000-8000-000000000009",
+      "name": "Send Discord Alert"
+    },
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow finds underpriced **Mercari Japan** listings by benchmarking them against real **Yahoo! Auctions Japan** completed sales (sold comps) — with automatic live **JPY → USD** conversion.\n\n1. **Schedule / Manual Trigger** runs every 30 minutes (or on demand).\n2. **Config** stores your keyword (default: `Newニンテンドー3DS LL`), noise exclusions, price bounds, discount %, and Discord Webhook URL.\n3. **3 parallel HTTP nodes** fetch Mercari listings, Yahoo! sold comps, and the free ECB FX rate (`api.frankfurter.dev`, no API key).\n4. **Code node** removes excluded noise from **both** marketplaces, computes the Yahoo! median sold price + JPY/USD spread, and builds up to 5 Discord embeds.\n5. **If + Discord Webhook** posts only when at least 1 deal matches.\n\n### Setup\n1. Create a free [Apify account](https://apify.com) ($5/mo free credits) and copy your Personal API token.\n2. In both Apify HTTP Request nodes, select/create an **HTTP Header Auth** credential (`Authorization` / `Bearer YOUR_APIFY_TOKEN`).\n3. Paste your Discord Webhook URL into **Config**, then click **Execute Workflow**.",
+        "height": 350,
+        "width": 520
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-20, -360],
+      "id": "b1a1c1d1-2001-4000-8000-000000000010",
+      "name": "Sticky Note - Overview"
+    },
+    {
+      "parameters": {
+        "content": "### Config & Cost Estimate\nEdit settings in **Config** only (default: `Newニンテンドー3DS LL`):\n- `keyword`: Single-model JP/EN term (keeps comps accurate)\n- `excludeKeyword`: Excluded from **both** Mercari and Yahoo! Auctions (`ジャンク 画面割れ ソフトのみ 箱のみ 充電器`)\n- `minPriceJpy` / `maxPriceJpy`: Keeps junk/parts out of comparisons\n- `minDiscountPctVsSoldMedian`: Alert threshold vs. Yahoo! median (`15` = 15% cheaper)\n- `changesOnly`: Keep `false` for first test; flip to `true` once scheduled\n\n**Apify Pricing (Pay-Per-Event, Platform Usage Included)**\n- Mercari: `$0.005` start + `$0.0025/item` | Yahoo!: `$0.005` start + `$0.0015/item`\n- Full 40+40 run: **~$0.17** (~$0.05 at `maxItems: 10`)\n- Free **$5/mo** credits cover ~30 full runs or **100+ light runs**.\n- Frankfurter FX API (`JPY → USD`): **$0 / no key needed**.",
+        "height": 350,
+        "width": 480,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [540, -360],
+      "id": "b1a1c1d1-2002-4000-8000-000000000011",
+      "name": "Sticky Note - Config & Cost"
+    },
+    {
+      "parameters": {
+        "content": "### Arbitrage Logic & FX Fallback\nThe **Code** node waits for all 3 branches via **Merge (Append, 3 inputs)**:\n\n1. Splits items into Mercari (`itemId`), Yahoo! sold comps (`auctionId`), and ECB FX rate (`base: \"JPY\"`).\n2. Applies `excludeKeyword` symmetrically to **Yahoo! Auctions sold comps** and **Mercari listings** so junk/broken titles never skew the median.\n3. Sorts Yahoo! sold `priceJpy` ascending and computes the exact **median sold price** + sample size (`n`).\n4. Appends live `(~$USD)` conversions to prices and spreads. If the FX API times out, `onError: continueRegularOutput` falls back cleanly to **JPY-only** without stopping alerts.\n5. Caps output to **5 Discord embeds** per message to respect rate limits.",
+        "height": 350,
+        "width": 500,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1060, -360],
+      "id": "b1a1c1d1-2003-4000-8000-000000000012",
+      "name": "Sticky Note - Arbitrage Logic"
+    },
+    {
+      "parameters": {
+        "content": "### Auth & Discord Webhook\n**No secrets are stored in this JSON.**\n\n- **Apify Auth**: Generic Credential → `Header Auth`\n  - Name: `Authorization`\n  - Value: `Bearer apify_api_...`\n  - Used by both Apify HTTP nodes (`Fetch Mercari Listings` & `Fetch Yahoo Sold Comps`).\n  - `Fetch JPY/USD Rate` needs **no credentials**.\n\n- **Discord Webhook**:\n  - Server Settings → Integrations → Webhooks → **New Webhook** → **Copy Webhook URL**.\n  - Paste into **Config → `discordWebhookUrl`**.\n\n- **Actors Used**:\n  - `mesia/mercari-japan-price-monitor`\n  - `mesia/yahoo-auctions-japan-monitor`",
+        "height": 350,
+        "width": 360,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1600, -360],
+      "id": "b1a1c1d1-2004-4000-8000-000000000013",
+      "name": "Sticky Note - Discord & Auth"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Fetch Mercari Listings",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch Yahoo Sold Comps",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch JPY/USD Rate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Mercari Listings": {
+      "main": [
+        [
+          {
+            "node": "Wait for All Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Yahoo Sold Comps": {
+      "main": [
+        [
+          {
+            "node": "Wait for All Sources",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Fetch JPY/USD Rate": {
+      "main": [
+        [
+          {
+            "node": "Wait for All Sources",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Wait for All Sources": {
+      "main": [
+        [
+          {
+            "node": "Compute Arbitrage & Build Discord Embeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Arbitrage & Build Discord Embeds": {
+      "main": [
+        [
+          {
+            "node": "Has Deals?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Deals?": {
+      "main": [
+        [
+          {
+            "node": "Send Discord Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c1000000-0000-4000-8000-000000000002",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

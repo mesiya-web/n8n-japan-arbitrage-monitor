@@ -1,0 +1,286 @@
+{
+  "name": "Mercari Japan Price Drop & New Listing Monitor → Discord",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 100],
+      "id": "a2b2c2d2-1001-4000-8000-000000000001",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 280],
+      "id": "a2b2c2d2-1002-4000-8000-000000000002",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "scfg-keyword",
+              "name": "keyword",
+              "value": "Newニンテンドー3DS LL",
+              "type": "string"
+            },
+            {
+              "id": "scfg-exclude",
+              "name": "excludeKeyword",
+              "value": "ジャンク 画面割れ ソフトのみ 箱のみ 充電器",
+              "type": "string"
+            },
+            {
+              "id": "scfg-min-price",
+              "name": "minPriceJpy",
+              "value": 12000,
+              "type": "number"
+            },
+            {
+              "id": "scfg-max-price",
+              "name": "maxPriceJpy",
+              "value": 38000,
+              "type": "number"
+            },
+            {
+              "id": "scfg-drop-pct",
+              "name": "minPriceDropPercent",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "scfg-changes-only",
+              "name": "changesOnly",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "scfg-discord-url",
+              "name": "discordWebhookUrl",
+              "value": "https://discord.com/api/webhooks/YOUR_WEBHOOK_ID/YOUR_WEBHOOK_TOKEN",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [280, 190],
+      "id": "a2b2c2d2-1003-4000-8000-000000000003",
+      "name": "Config"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/mesia~mercari-japan-price-monitor/run-sync-get-dataset-items?timeout=90&memory=256",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ keywords: [$json.keyword], excludeKeyword: $json.excludeKeyword, titleMustContainKeyword: true, status: \"on_sale\", sortBy: \"newest\", minPrice: Number($json.minPriceJpy), maxPrice: Number($json.maxPriceJpy), maxItems: 40, maxPagesPerQuery: 1, changesOnly: Boolean($json.changesOnly), includePriceIncreases: false, minPriceDropPercent: Number($json.minPriceDropPercent), stateStoreName: \"n8n-mercari-simple-monitor\", autoProxyFallback: true }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [560, 190],
+      "id": "a2b2c2d2-1004-4000-8000-000000000004",
+      "name": "Fetch Mercari Price Drops",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_APIFY_CREDENTIAL_ID",
+          "name": "Apify API Token (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const MAX_EMBEDS = 5;\nconst config = $('Config').first().json;\nconst keyword = String(config.keyword || '');\nconst maxPriceJpy = Number(config.maxPriceJpy) || Infinity;\n\nconst allItems = $input.all().map((entry) => entry.json || {});\nconst seenIds = new Set();\nconst deals = [];\n\nfor (const item of allItems) {\n  if (!item.itemId || !item.itemUrl || seenIds.has(item.itemId)) continue;\n  seenIds.add(item.itemId);\n\n  const priceJpy = Number(item.priceJpy);\n  if (!Number.isFinite(priceJpy) || priceJpy <= 0 || priceJpy > maxPriceJpy) continue;\n\n  const changeType = item.changeType || 'new';\n  if (changeType !== 'price_drop' && changeType !== 'new') continue;\n\n  deals.push({\n    itemId: item.itemId,\n    title: item.title || 'Untitled Mercari Listing',\n    priceJpy,\n    previousPriceJpy: item.previousPriceJpy ?? null,\n    priceDiffJpy: item.priceDiffJpy ?? null,\n    priceDiffPct: item.priceDiffPct ?? null,\n    conditionLabel: item.conditionLabel || 'Unknown',\n    isFreeShipping: typeof item.isFreeShipping === 'boolean' ? item.isFreeShipping : null,\n    shippingPayer: item.shippingPayer || 'unknown',\n    changeType,\n    itemUrl: item.itemUrl,\n    imageUrl: item.imageUrl || null,\n    scrapedAt: item.scrapedAt || new Date().toISOString(),\n  });\n}\n\n// Prioritize price_drop items first, then lowest price\ndeals.sort((a, b) => {\n  if (a.changeType === 'price_drop' && b.changeType !== 'price_drop') return -1;\n  if (a.changeType !== 'price_drop' && b.changeType === 'price_drop') return 1;\n  return a.priceJpy - b.priceJpy;\n});\n\nconst topDeals = deals.slice(0, MAX_EMBEDS);\nconst formatJpy = (n) => (n === null || n === undefined ? 'N/A' : `¥${Number(n).toLocaleString('en-US')}`);\nconst formatShipping = (deal) => {\n  if (deal.isFreeShipping === true || deal.shippingPayer === 'seller') return 'Included (Seller pays)';\n  if (deal.isFreeShipping === false || deal.shippingPayer === 'buyer') return 'Buyer pays (COD)';\n  return 'Unknown (Mercari Shops)';\n};\n\nconst embeds = topDeals.map((deal) => {\n  const dropLine = deal.previousPriceJpy !== null\n    ? `${formatJpy(deal.previousPriceJpy)} → ${formatJpy(deal.priceJpy)} (${deal.priceDiffPct ?? 0}%)`\n    : 'Newly listed';\n\n  const embed = {\n    title: String(deal.title).slice(0, 240),\n    url: deal.itemUrl,\n    color: deal.changeType === 'price_drop' ? 0xe74c3c : 0x3498db,\n    fields: [\n      { name: 'Current Price', value: formatJpy(deal.priceJpy), inline: true },\n      { name: 'Change', value: dropLine, inline: true },\n      { name: 'Condition', value: deal.conditionLabel, inline: true },\n      { name: 'Shipping', value: formatShipping(deal), inline: true },\n    ],\n    footer: { text: `Mercari Price Drop Monitor • ${keyword} • ID: ${deal.itemId}` },\n    timestamp: deal.scrapedAt,\n  };\n\n  if (typeof deal.imageUrl === 'string' && deal.imageUrl.startsWith('https://')) {\n    embed.thumbnail = { url: deal.imageUrl };\n  }\n  return embed;\n});\n\nconst content = deals.length > topDeals.length\n  ? `Found **${deals.length}** Mercari updates for **${keyword}** (showing top **${topDeals.length}**).`\n  : `Found **${topDeals.length}** Mercari update(s) for **${keyword}**.`;\n\nreturn [\n  {\n    json: {\n      keyword,\n      totalMatchedDeals: deals.length,\n      dealCount: topDeals.length,\n      deals: topDeals,\n      discordPayload: {\n        username: 'Mercari Price Monitor',\n        content,\n        embeds,\n      },\n    },\n  },\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [840, 190],
+      "id": "a2b2c2d2-1005-4000-8000-000000000005",
+      "name": "Build Mercari Discord Embeds"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "scond-has-deals",
+              "leftValue": "={{ $json.dealCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1120, 190],
+      "id": "a2b2c2d2-1006-4000-8000-000000000006",
+      "name": "Has Deals?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.discordWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.discordPayload) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 190],
+      "id": "a2b2c2d2-1007-4000-8000-000000000007",
+      "name": "Send Discord Alert"
+    },
+    {
+      "parameters": {
+        "content": "### How it works\nA lightweight standalone **Mercari Japan** monitor that posts newly listed items and price drops straight to Discord.\n\n1. **Schedule / Manual Trigger** runs every 30 minutes (or on demand).\n2. **Config** holds your keyword, JPY price bounds, minimum drop %, delta toggle, and Discord Webhook URL.\n3. **Fetch Mercari Price Drops** calls `mesia/mercari-japan-price-monitor` with persistent Key-Value Store delta tracking.\n4. **Code + If + Discord** prioritizes `price_drop` alerts, caps each message to 5 embeds, and notifies Discord only when updates exist.\n\n### Setup\n1. Create a free [Apify account](https://apify.com) ($5/mo free credits included).\n2. Add an **HTTP Header Auth** credential in **Fetch Mercari Price Drops** (`Authorization`: `Bearer YOUR_APIFY_TOKEN`).\n3. Paste your Discord Webhook URL into **Config**.\n\n### Customization\nSet `changesOnly: false` for a quick smoke test if you want immediate results without waiting for a new listing or price drop.",
+        "height": 300,
+        "width": 480
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-20, -320],
+      "id": "a2b2c2d2-2001-4000-8000-000000000008",
+      "name": "Sticky Note - Overview"
+    },
+    {
+      "parameters": {
+        "content": "### Config & Delta Mode\nEdit settings in **Config** only:\n- `keyword`: Search term (JP or EN)\n- `excludeKeyword`: Filters noise (`ジャンク 空箱 説明書のみ`)\n- `minPriceJpy` / `maxPriceJpy`: JPY price range\n- `minPriceDropPercent`: Minimum drop % to alert (`5` = 5%+ drop)\n- `changesOnly`: Enabled (`true`) by default so unchanged items are skipped and **not billed** on scheduled runs.\n\n*First run note:* On the very first run with `changesOnly: true`, the Actor treats all matching items as `new` and saves a baseline in `n8n-mercari-simple-monitor`. Subsequent runs output only new listings and qualifying price drops.",
+        "height": 300,
+        "width": 440,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [500, -320],
+      "id": "a2b2c2d2-2002-4000-8000-000000000009",
+      "name": "Sticky Note - Config & Delta Mode"
+    },
+    {
+      "parameters": {
+        "content": "### Cost & Discord Setup\n**Apify Pricing (Pay-Per-Event, Platform Usage Included)**\n- `$0.005` per check + `$0.0025` per new/dropped item.\n- With `changesOnly: true`, unchanged checks cost **$0.005** only (up to **1,000 checks/month** on the **$5 Free tier**).\n- First baseline run (40 items): **~$0.105** (or ~$0.03 at `maxItems: 10`).\n\n**Discord Webhook**\n- Server Settings → Integrations → Webhooks → **New Webhook** → **Copy Webhook URL**.\n- Paste into **Config → `discordWebhookUrl`**.\n\n*No secrets or tokens are hardcoded in this template.*",
+        "height": 300,
+        "width": 440,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [980, -320],
+      "id": "a2b2c2d2-2003-4000-8000-000000000010",
+      "name": "Sticky Note - Cost & Discord"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Fetch Mercari Price Drops",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Mercari Price Drops": {
+      "main": [
+        [
+          {
+            "node": "Build Mercari Discord Embeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Mercari Discord Embeds": {
+      "main": [
+        [
+          {
+            "node": "Has Deals?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Deals?": {
+      "main": [
+        [
+          {
+            "node": "Send Discord Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c2000000-0000-4000-8000-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
