@@ -16,7 +16,7 @@
       "typeVersion": 1.2,
       "position": [0, 140],
       "id": "b1a1c1d1-1001-4000-8000-000000000001",
-      "name": "Schedule Trigger"
+      "name": "Run Every 30 Minutes"
     },
     {
       "parameters": {},
@@ -24,7 +24,7 @@
       "typeVersion": 1,
       "position": [0, 340],
       "id": "b1a1c1d1-1002-4000-8000-000000000002",
-      "name": "Manual Trigger"
+      "name": "Manual Test Trigger"
     },
     {
       "parameters": {
@@ -218,59 +218,59 @@
     },
     {
       "parameters": {
-        "content": "### How it works\nThis workflow finds underpriced **Mercari Japan** listings by benchmarking them against real **Yahoo! Auctions Japan** completed sales (sold comps) — with automatic live **JPY → USD** conversion.\n\n1. **Schedule / Manual Trigger** runs every 30 minutes (or on demand).\n2. **Config** stores your keyword (default: `Newニンテンドー3DS LL`), noise exclusions, price bounds, discount %, and Discord Webhook URL.\n3. **3 parallel HTTP nodes** fetch Mercari listings, Yahoo! sold comps, and the free ECB FX rate (`api.frankfurter.dev`, no API key).\n4. **Code node** removes excluded noise from **both** marketplaces, computes the Yahoo! median sold price + JPY/USD spread, and builds up to 5 Discord embeds.\n5. **If + Discord Webhook** posts only when at least 1 deal matches.\n\n### Setup\n1. Create a free [Apify account](https://apify.com) ($5/mo free credits) and copy your Personal API token.\n2. In both Apify HTTP Request nodes, select/create an **HTTP Header Auth** credential (`Authorization` / `Bearer YOUR_APIFY_TOKEN`).\n3. Paste your Discord Webhook URL into **Config**, then click **Execute Workflow**.",
-        "height": 350,
+        "content": "### How it works\nThis workflow finds underpriced **Mercari Japan** listings by benchmarking them against real **Yahoo! Auctions Japan** completed sales (sold comps) — with automatic live **JPY → USD** conversion.\n\n1. **Run Every 30 Minutes / Manual Test Trigger** starts a run on schedule or on demand.\n2. **Config** stores your keyword (default: `Newニンテンドー3DS LL`), noise exclusions, price bounds, discount %, and Discord Webhook URL.\n3. **3 parallel HTTP nodes** fetch Mercari listings, Yahoo! sold comps, and the free ECB FX rate (`api.frankfurter.dev`, no API key).\n4. **Code node** removes excluded noise from **both** marketplaces, computes the Yahoo! median sold price + JPY/USD spread, and builds up to 5 Discord embeds.\n5. **If + Discord Webhook** posts only when at least 1 deal matches.\n\n### Setup\n1. Create a free [Apify account](https://apify.com) ($5/mo free credits) and copy your Personal API token.\n2. In both Apify HTTP Request nodes, select/create an **HTTP Header Auth** credential (`Authorization` / `Bearer YOUR_APIFY_TOKEN`).\n3. Paste your Discord Webhook URL into **Config**, then click **Execute Workflow**.",
+        "height": 430,
         "width": 520
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-20, -360],
+      "position": [-20, -440],
       "id": "b1a1c1d1-2001-4000-8000-000000000010",
       "name": "Sticky Note - Overview"
     },
     {
       "parameters": {
         "content": "### Config & Cost Estimate\nEdit settings in **Config** only (default: `Newニンテンドー3DS LL`):\n- `keyword`: Single-model JP/EN term (keeps comps accurate)\n- `excludeKeyword`: Excluded from **both** Mercari and Yahoo! Auctions (`ジャンク 画面割れ ソフトのみ 箱のみ 充電器`)\n- `minPriceJpy` / `maxPriceJpy`: Keeps junk/parts out of comparisons\n- `minDiscountPctVsSoldMedian`: Alert threshold vs. Yahoo! median (`15` = 15% cheaper)\n- `changesOnly`: Keep `false` for first test; flip to `true` once scheduled\n\n**Apify Pricing (Pay-Per-Event, Platform Usage Included)**\n- Mercari: `$0.005` start + `$0.0025/item` | Yahoo!: `$0.005` start + `$0.0015/item`\n- Full 40+40 run: **~$0.17** (~$0.05 at `maxItems: 10`)\n- Free **$5/mo** credits cover ~30 full runs or **100+ light runs**.\n- Frankfurter FX API (`JPY → USD`): **$0 / no key needed**.",
-        "height": 350,
+        "height": 430,
         "width": 480,
         "color": 6
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [540, -360],
+      "position": [540, -440],
       "id": "b1a1c1d1-2002-4000-8000-000000000011",
       "name": "Sticky Note - Config & Cost"
     },
     {
       "parameters": {
         "content": "### Arbitrage Logic & FX Fallback\nThe **Code** node waits for all 3 branches via **Merge (Append, 3 inputs)**:\n\n1. Splits items into Mercari (`itemId`), Yahoo! sold comps (`auctionId`), and ECB FX rate (`base: \"JPY\"`).\n2. Applies `excludeKeyword` symmetrically to **Yahoo! Auctions sold comps** and **Mercari listings** so junk/broken titles never skew the median.\n3. Sorts Yahoo! sold `priceJpy` ascending and computes the exact **median sold price** + sample size (`n`).\n4. Appends live `(~$USD)` conversions to prices and spreads. If the FX API times out, `onError: continueRegularOutput` falls back cleanly to **JPY-only** without stopping alerts.\n5. Caps output to **5 Discord embeds** per message to respect rate limits.",
-        "height": 350,
+        "height": 430,
         "width": 500,
         "color": 4
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1060, -360],
+      "position": [1060, -440],
       "id": "b1a1c1d1-2003-4000-8000-000000000012",
       "name": "Sticky Note - Arbitrage Logic"
     },
     {
       "parameters": {
         "content": "### Auth & Discord Webhook\n**No secrets are stored in this JSON.**\n\n- **Apify Auth**: Generic Credential → `Header Auth`\n  - Name: `Authorization`\n  - Value: `Bearer apify_api_...`\n  - Used by both Apify HTTP nodes (`Fetch Mercari Listings` & `Fetch Yahoo Sold Comps`).\n  - `Fetch JPY/USD Rate` needs **no credentials**.\n\n- **Discord Webhook**:\n  - Server Settings → Integrations → Webhooks → **New Webhook** → **Copy Webhook URL**.\n  - Paste into **Config → `discordWebhookUrl`**.\n\n- **Actors Used**:\n  - `mesia/mercari-japan-price-monitor`\n  - `mesia/yahoo-auctions-japan-monitor`",
-        "height": 350,
+        "height": 430,
         "width": 360,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1600, -360],
+      "position": [1600, -440],
       "id": "b1a1c1d1-2004-4000-8000-000000000013",
       "name": "Sticky Note - Discord & Auth"
     }
   ],
   "pinData": {},
   "connections": {
-    "Schedule Trigger": {
+    "Run Every 30 Minutes": {
       "main": [
         [
           {
@@ -281,7 +281,7 @@
         ]
       ]
     },
-    "Manual Trigger": {
+    "Manual Test Trigger": {
       "main": [
         [
           {
