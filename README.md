@@ -74,12 +74,12 @@ Both Apify Actors use **Pay-Per-Event (PPE)** pricing with **platform compute us
 
 | Actor | Start Fee | Per-Item Fee | Unchanged Items (`changesOnly: true`) |
 | :--- | :---: | :---: | :---: |
-| `mesia/mercari-japan-price-monitor` | `$0.005` | `$0.0025` (`$2.50 / 1K`) | **`$0` (skipped)** |
-| `mesia/yahoo-auctions-japan-monitor` | `$0.005` | `$0.0015` (`$1.50 / 1K`) | **`$0` (skipped)** |
+| `mesia/mercari-japan-price-monitor` | `$0.002` | `$0.0012` (`$1.20 / 1K`) | **`$0` (skipped)** |
+| `mesia/yahoo-auctions-japan-monitor` | `$0.002` | `$0.00075` (`$0.75 / 1K`) | **`$0` (skipped)** |
 
 **Typical workflow totals:**
-- **Arbitrage workflow (full 40 Mercari + 40 Yahoo! comps)**: up to **`$0.17` per run** (or **`~$0.05`** if you lower `maxItems` to `10` while testing). The Apify **$5/month free tier** covers ~30 full runs or **100+ light test runs**.
-- **Simple Mercari workflow (`changesOnly: true`)**: **`$0.005` per check** when nothing changed (up to **1,000 checks/month** on the $5 free tier), plus `$0.0025` per new/dropped listing.
+- **Arbitrage workflow (full 40 Mercari + 40 Yahoo! comps)**: up to **`~$0.08` per run** (or **`~$0.024`** if you lower `maxItems` to `10` while testing). The Apify **$5/month free tier** covers **~60 full runs** or **200+ light test runs**.
+- **Simple Mercari workflow (`changesOnly: true`)**: **`$0.002` per check** when nothing changed (up to **2,500 checks/month** on the $5 free tier), plus `$0.0012` per new/dropped listing.
 
 ---
 

@@ -192,7 +192,7 @@
     },
     {
       "parameters": {
-        "content": "### Cost & Discord Setup\n**Apify Pricing (Pay-Per-Event, Platform Usage Included)**\n- `$0.005` per check + `$0.0025` per new/dropped item.\n- With `changesOnly: true`, unchanged checks cost **$0.005** only (up to **1,000 checks/month** on the **$5 Free tier**).\n- First baseline run (40 items): **~$0.105** (or ~$0.03 at `maxItems: 10`).\n\n**Discord Webhook**\n- Server Settings → Integrations → Webhooks → **New Webhook** → **Copy Webhook URL**.\n- Paste into **Config → `discordWebhookUrl`**.\n\n*No secrets or tokens are hardcoded in this template.*",
+        "content": "### Cost & Discord Setup\n**Apify Pricing (Pay-Per-Event, Platform Usage Included)**\n- `$0.002` per check + `$0.0012` per new/dropped item.\n- With `changesOnly: true`, unchanged checks cost **$0.002** only (up to **2,500 checks/month** on the **$5 Free tier**).\n- First baseline run (40 items): **~$0.05** (or ~$0.014 at `maxItems: 10`).\n\n**Discord Webhook**\n- Server Settings → Integrations → Webhooks → **New Webhook** → **Copy Webhook URL**.\n- Paste into **Config → `discordWebhookUrl`**.\n\n*No secrets or tokens are hardcoded in this template.*",
         "height": 300,
         "width": 440,
         "color": 4
